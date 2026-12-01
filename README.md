@@ -64,6 +64,7 @@ form field `options`).
 | `POST /audio/convert` | `format`, `transcription` | the whole audio (16 kHz mono with `transcription`) |
 | `POST /audio/filter` | `low_hz`, `high_hz`, `eq` | 16 kHz mono FLAC |
 | `POST /audio/adjust` | `low_hz`, `high_hz`, `eq`, `gain_db`, `loudnorm`, `highpass_hz`, `dehum_hz` (50/60), `remove_silence`, `min_silence_seconds` | 16 kHz mono FLAC |
+| `POST /audio/split` | `max_seconds` (1500), `max_mb` (40) | ZIP: the parts (`part-000.mp3`…) and `manifest.json` (duration, format, each part's seconds and bytes) |
 
 `eq` is a JSON list of `{type, frequency, gain, q, enabled}`, `type` one of peaking, lowshelf, highshelf,
 highpass, lowpass, notch, bandpass. Errors are JSON `{error}`: 400 bad parameters, 415 unsupported format,
@@ -71,6 +72,20 @@ highpass, lowpass, notch, bandpass. Errors are JSON `{error}`: 400 bad parameter
 
 ```bash
 curl -F file=@talk.m4a -F start=12.5 -F end=40 -F format=mp3 localhost:5000/audio/cut -o clip.mp3
+```
+
+### Splitting a long file
+
+`POST /audio/split` (`audio_processing_engine/splitting.py`) cuts a recording by time into parts of at most
+`max_seconds` and `max_mb`. Unlike the other operations it decodes nothing: ffmpeg's segment muxer copies the audio
+stream, so any length is split with little memory and no quality lost; the upload goes to a temporary file, never to
+memory. The part length comes from the file's bit rate; a part still over 1.2x `max_mb` makes the parts half as long.
+Because it needs so little, it has its own upload limit, `MAX_SPLIT_UPLOAD_MB` (1000), instead of `MAX_UPLOAD_MB`.
+voice_embedding_service uses it for uploads and imported podcasts over its 50 MB limit.
+
+```bash
+curl -H "X-API-Key: $API_TOKEN" -F file=@podcast.mp3 -F max_seconds=1500 -F max_mb=40 \
+  https://audio-processing-engine.onrender.com/audio/split -o parts.zip
 ```
 
 ## Setup
