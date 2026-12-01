@@ -36,6 +36,10 @@ services:
         generateValue: true
       - key: MAX_UPLOAD_MB
         value: "50"
+      # POST /audio/split only: it decodes nothing (ffmpeg copies the stream into parts), so it takes the files too big for
+      # the rest. The upload is written to the container's disk while it is split.
+      - key: MAX_SPLIT_UPLOAD_MB
+        value: "1000"
       # gunicorn: processes x threads = requests processed at once. One process keeps memory bounded.
       - key: WEB_CONCURRENCY
         value: "1"
